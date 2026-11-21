@@ -38,7 +38,8 @@ Copy `contextdoc_hook.py` into your project (e.g. `.claude/hooks/`) and add to `
 ## Review agents
 
 Three read-only subagents in [`agents/`](./agents/), the Claude Code versions of three [prompts](../../prompts/). They
-report and never change files.
+report and never change files. They keep Bash for `git diff`, so they are read-only by their instructions, not by
+their tools: don't run them in a mode that auto-approves writes.
 
 | Agent | Prompt | What it checks |
 |---|---|---|

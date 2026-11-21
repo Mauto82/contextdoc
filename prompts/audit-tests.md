@@ -11,20 +11,25 @@ that would still pass if the rule were deleted.
 ```
 Read `<FILE>.ctx` and the tests that cover `<FILE>`.
 
+The source of a rule is `<FILE>` and the callers that carry part of it (a route mapping an error to a status code).
+
 For each scenario in `conceptualTests`, and for each of its steps:
 1. Find the test (file and name) that checks this step's `expect`. None → MISSING.
 2. Check that the assertion verifies the `expect` itself, not something weaker: a status code without the body,
-   "not null" without the value, a call count instead of the result → WEAK.
-3. Removal test: name the smallest change to `<FILE>` that would break the rule this step describes (delete the check,
-   invert the condition, change the limit). Would this test fail? If not → HOLLOW.
-4. Otherwise → COVERED.
+   "not null" without the value, a call count instead of the result, an in-memory object never reloaded → WEAK.
+3. Only part of the `expect` is checked (one of two screens, one of two entry points) → PARTIAL.
+4. Removal test: name the smallest change to the source that would break the rule this step describes (delete the
+   check, invert the condition, change the limit). Would this test fail? If not → HOLLOW.
+5. Otherwise → COVERED.
 
-Then list the tests of `<FILE>` that match no step. Fine if they cover a real edge case; flag them if they mock the code
-under test or only exercise trivial code.
+Then list:
+- promises in `tensions` that no step describes and no test checks, with the change no test would catch;
+- tests that match no step: fine if they cover a real edge case, flagged if they mock the code under test or only
+  exercise trivial code.
 
 Do not write or change tests, code or the `.ctx`. Report only.
-Output: one line per step — scenario › step — COVERED / WEAK / HOLLOW / MISSING — test name — for anything but COVERED,
-the change you tried and why the test misses it.
+Output: one line per step — scenario › step — COVERED / PARTIAL / WEAK / HOLLOW / MISSING — test name — for anything
+but COVERED, the change you tried and why the test misses it. Then the two lists, then the count of each verdict.
 ```
 
 ---
