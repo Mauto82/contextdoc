@@ -35,6 +35,23 @@ Copy `contextdoc_hook.py` into your project (e.g. `.claude/hooks/`) and add to `
 }
 ```
 
+## Review agents
+
+Three read-only subagents in [`agents/`](./agents/), the Claude Code versions of three [prompts](../../prompts/). They
+report and never change files.
+
+| Agent | Prompt | What it checks |
+|---|---|---|
+| [`ctx-test-auditor`](./agents/ctx-test-auditor.md) | [`audit-tests`](../../prompts/audit-tests.md) | each `conceptualTests` step has a test that would fail without the rule |
+| [`ctx-red-team`](./agents/ctx-red-team.md) | [`attack-tensions`](../../prompts/attack-tensions.md) | concrete ways to break the safety and correctness promises in `tensions` |
+| [`ctx-workflow-tracer`](./agents/ctx-workflow-tracer.md) | [`trace-workflows`](../../prompts/trace-workflows.md) | each `workflow` is reachable end to end from a registered entry point |
+
+Copy the ones you want into your project's `.claude/agents/` (or `~/.claude/agents/` for every project). Claude Code
+uses them when a task matches their description, or when asked ("run ctx-test-auditor on `auth.py`"). Without a file,
+they look at the files with a `.ctx` changed on the current branch.
+
+The prompt is the reference: when you change one, change its agent too.
+
 ## MCP server
 
 For agents other than Claude Code (or alongside the hook), [`tools/ctx-mcp`](../../tools/ctx-mcp/) exposes the same

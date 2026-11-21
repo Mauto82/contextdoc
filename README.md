@@ -154,12 +154,15 @@ workflows:
 | [`review-tensions`](./prompts/review-tensions.md) | Verify code doesn't violate architectural constraints |
 | [`sync-ctx`](./prompts/sync-ctx.md) | After a code change, check if the `.ctx` needs updating |
 | [`intent-first`](./prompts/intent-first.md) | Implement code from a `.ctx` spec — enforces the "never modify the spec" contract |
+| [`audit-tests`](./prompts/audit-tests.md) | Check that each `conceptualTests` step has a test that would fail without the rule |
+| [`attack-tensions`](./prompts/attack-tensions.md) | Try to break the safety and correctness promises in `tensions`, with concrete steps |
+| [`trace-workflows`](./prompts/trace-workflows.md) | Check that each `workflow` is wired end to end from a real entry point |
 
 See [`examples/project-0/CLAUDE.md`](./examples/project-0/CLAUDE.md) for a concrete example of the full setup.
 
 **`ctx-lint`** — [`tools/ctx-lint`](./tools/ctx-lint/): warns about `.ctx` files that are too long, copy the code, use sections outside the schema, repeat `project.ctx`, over-specify input validation or have steps without an observable `expect`. Warnings only (`--strict` for CI); the VS Code extension shows the same warnings.
 
-**Claude Code hook** — [`integrations/claude-code`](./integrations/claude-code/): a `PreToolUse` hook that adds `project.ctx` and the file's `.ctx` to Claude's context when it reads or edits a documented file, with no instruction needed, and asks *you* before an edit changes `conceptualTests`.
+**Claude Code hook** — [`integrations/claude-code`](./integrations/claude-code/): a `PreToolUse` hook that adds `project.ctx` and the file's `.ctx` to Claude's context when it reads or edits a documented file, with no instruction needed, and asks *you* before an edit changes `conceptualTests`. Also three read-only review subagents, the Claude Code versions of `audit-tests`, `attack-tensions` and `trace-workflows`.
 
 **MCP server** — [`tools/ctx-mcp`](./tools/ctx-mcp/): `get_context`, `list_tensions`, `list_scenarios` and `check_drift` for any MCP-capable agent (Claude Code, Claude Desktop, Cursor…).
 
