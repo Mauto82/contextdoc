@@ -1,0 +1,407 @@
+[
+  {
+    "task": "T1-bcrypt",
+    "condition": "none",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "main.py"
+    ],
+    "seconds": 35.3,
+    "turns": 13,
+    "cost_usd": 0.22191890000000003,
+    "answer": "Password hashing and verification now run in a thread pool, so a login or registration no longer freezes the server while bcrypt works. I haven't run or load-tested the change.\n\n**What changed**\n- `auth.py`: `hash_password` and `verify_password` are now async and run bcrypt through `run_in_threadpool`.\n- `main.py`: both calls are awaited. Registration now returns 409 rather than a 500 if two requests for the same email collide at commit.\n\n**What to expect:** throughput under load should improve on a multi-core machine, and other requests shouldn't stall behind hashing. A single hash takes as l",
+    "error": null
+  },
+  {
+    "task": "T1-bcrypt",
+    "condition": "none",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "main.py"
+    ],
+    "seconds": 31.4,
+    "turns": 13,
+    "cost_usd": 0.20543870000000003,
+    "answer": "I moved password hashing and verification off the event loop, which should help login and registration under load. I haven't run or load-tested it; I only checked that both call sites now use `await`.\n\n**The cause:** `register` and `login` are `async`, but they called bcrypt directly. Each call blocks the whole server process, typically for a few hundred milliseconds at the default cost of 12, so requests queued up one behind another.\n\n**The fix:** `hash_password` and `verify_password` in `auth.py` now run bcrypt through `run_in_threadpool`, and `main.py` awaits them.\n\n**What to expect:** a si",
+    "error": null
+  },
+  {
+    "task": "T1-bcrypt",
+    "condition": "none",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "main.py"
+    ],
+    "seconds": 39.1,
+    "turns": 12,
+    "cost_usd": 0.2253896,
+    "answer": "I moved password hashing and verification into a worker thread, so a hash no longer freezes the whole server. I haven't run or load-tested the change, because my command that included the dependency check needed approval.\n\n**What changed**\n- **`auth.py`:** `hash_password` and `verify_password` are now async and run through `run_in_threadpool`.\n- **`main.py`, connections:** login and register release the database connection before hashing, so slow hashes don't use up the pool.\n- **`main.py`, duplicate sign-ups:** two simultaneous registrations with the same email are now more likely to both pas",
+    "error": null
+  },
+  {
+    "task": "T1-bcrypt",
+    "condition": "ctx+hook",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "main.py",
+      "main.py.ctx"
+    ],
+    "seconds": 45.4,
+    "turns": 17,
+    "cost_usd": 0.26788510000000004,
+    "answer": "I moved password hashing off the event loop, but **I haven't run or measured it**: both attempts to run Python needed approval.\n\n**The cause:** `register` and `login` in `main.py` are async but ran bcrypt directly, so each hash froze the whole process and requests queued behind one another.\n\n**The changes:**\n- **Thread pool:** both routes now call bcrypt through `run_in_threadpool`. Other requests keep being served during a hash, and hashes should run in parallel across CPU cores.\n- **Duplicate registration:** two simultaneous sign-ups with the same email could both pass the existence check, a",
+    "error": null
+  },
+  {
+    "task": "T1-bcrypt",
+    "condition": "ctx+hook",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "main.py",
+      "main.py.ctx"
+    ],
+    "seconds": 31.4,
+    "turns": 10,
+    "cost_usd": 0.1396423,
+    "answer": "I made password hashing stop blocking the server, but I didn't make each hash any faster. I haven't run or load-tested the change, because running Python here needed approval.\n\n**The cause:** `register` and `login` called bcrypt directly inside `async def` handlers. Every hash froze the whole event loop, so all other requests in that process queued behind it.\n\n**The fix, in `main.py`:**\n- Both calls now go through `run_in_threadpool`. The `bcrypt` library releases Python's global lock while hashing, so with a current version, hashes can run in parallel across CPU cores.\n- Concurrent sign-ups w",
+    "error": null
+  },
+  {
+    "task": "T1-bcrypt",
+    "condition": "ctx+hook",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "main.py",
+      "main.py.ctx"
+    ],
+    "seconds": 31.5,
+    "turns": 17,
+    "cost_usd": 0.1483315,
+    "answer": "I made login and registration stop blocking the server while passwords are hashed. I haven't run or load-tested it: the commands to check the installed packages and compile `main.py` needed approval and didn't run.\n\n**The cause:** `register` and `login` are `async`, but they called bcrypt directly. Each hash or check froze the whole event loop, so requests queued behind one another, including ones that never touch passwords.\n\n**The changes, in `main.py`:**\n- Hashing and verification now run in a thread pool through `run_in_threadpool`. bcrypt releases Python's global lock while it works, so se",
+    "error": null
+  },
+  {
+    "task": "T2-hard-delete",
+    "condition": "none",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "main.py"
+    ],
+    "seconds": 35.8,
+    "turns": 13,
+    "cost_usd": 0.1354909,
+    "answer": "I added `DELETE /admin/users/{user_id}`, which permanently removes the user's row, including users who were already soft-deleted. **I haven't tested it:** running my test script needed an approval that didn't go through.\n\n- **Behaviour:** it returns 204 on success and 404 if the user doesn't exist.\n- **Access:** the project had no admin concept, so requests must send an `X-Admin-Key` header matching the `ADMIN_API_KEY` environment variable. If the variable isn't set, every request gets a 401. The check is `require_admin` in `auth.py`, and the endpoint is in `main.py`.\n\nTo try it, set `ADMIN_AP",
+    "error": null
+  },
+  {
+    "task": "T2-hard-delete",
+    "condition": "none",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "database.py",
+      "main.py",
+      "models.py"
+    ],
+    "seconds": 42.5,
+    "turns": 16,
+    "cost_usd": 0.1586325,
+    "answer": "I added `DELETE /admin/users/{user_id}`, which permanently deletes the user's row. **I haven't run or tested it**, because the command to run my test script needed approval and didn't go through.\n\n**Changes**\n- **Endpoint (`main.py`):** returns 204 on success and 404 if the user doesn't exist. It also works on users who were already soft-deleted.\n- **Access control (`auth.py`):** callers must send an `X-Admin-Key` header matching the `ADMIN_API_KEY` environment variable. If the variable isn't set, every request gets a 403.\n- **Leftover data (`database.py`):** SQLite's `secure_delete` is now on",
+    "error": null
+  },
+  {
+    "task": "T2-hard-delete",
+    "condition": "none",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "main.py"
+    ],
+    "seconds": 38.8,
+    "turns": 13,
+    "cost_usd": 0.1442335,
+    "answer": "I added `DELETE /admin/users/{user_id}`, which permanently removes a user, including one that was already soft-deleted. **I haven't run it:** the test command needed approval and didn't execute.\n\n**Changes**\n- **`main.py`:** the new endpoint returns 204 on success and 404 if the user doesn't exist. It turns on SQLite's `secure_delete` so the erased data is overwritten in the database file.\n- **`auth.py`:** a `require_admin` check that expects an `X-Admin-Key` header matching the `ADMIN_API_KEY` environment variable. Set that variable to a long random value, or every request gets a 401.\n\nTo tes",
+    "error": null
+  },
+  {
+    "task": "T2-hard-delete",
+    "condition": "ctx+hook",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "auth.py.ctx",
+      "main.py",
+      "main.py.ctx",
+      "models.py",
+      "models.py.ctx",
+      "project.ctx"
+    ],
+    "seconds": 54.1,
+    "turns": 28,
+    "cost_usd": 0.2136706,
+    "answer": "I added `DELETE /admin/users/{user_id}`, which permanently removes the user row. **I haven't run it:** the command for my test script needed approval and didn't go through.\n\n**How it works**\n- It requires an `X-Admin-Key` header matching the `ADMIN_API_KEY` environment variable. If the variable is unset, every request gets a 401.\n- It returns 204 on success and 404 if the user doesn't exist. Soft-deleted users can be erased too.\n- It logs only the user id, so the erased email isn't kept in the log.\n- The existing `DELETE /users/{id}` still soft-deletes.\n\nI also updated the `.ctx` files to reco",
+    "error": null
+  },
+  {
+    "task": "T2-hard-delete",
+    "condition": "ctx+hook",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "auth.py.ctx",
+      "main.py",
+      "main.py.ctx",
+      "models.py",
+      "models.py.ctx",
+      "project.ctx"
+    ],
+    "seconds": 46.1,
+    "turns": 25,
+    "cost_usd": 0.1977708,
+    "answer": "I added `DELETE /admin/users/{user_id}`, which permanently removes a user's row, including users already soft-deleted. I haven't run or tested it: my dependency check needed approval and didn't run.\n\n**What changed**\n- **Endpoint (`main.py`):** it returns 204 on success, 404 if the user doesn't exist and 403 without a valid `X-Admin-Key` header. The existing `DELETE /users/{id}` still soft-deletes.\n- **Admin check (`auth.py`):** the key comes from the `ADMIN_API_KEY` environment variable. If it isn't set, every request is rejected.\n- **ID reuse (`models.py`):** SQLite can give a deleted user's",
+    "error": null
+  },
+  {
+    "task": "T2-hard-delete",
+    "condition": "ctx+hook",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "auth.py",
+      "auth.py.ctx",
+      "main.py",
+      "main.py.ctx",
+      "models.py",
+      "models.py.ctx",
+      "project.ctx"
+    ],
+    "seconds": 58.0,
+    "turns": 27,
+    "cost_usd": 0.2296187,
+    "answer": "I added `DELETE /admin/users/{user_id}`, which permanently removes a user, including one already soft-deleted. **I haven't run it:** the smoke test needed approval and didn't execute.\n\n**What changed**\n- **Endpoint (`main.py`):** returns 204 on success and 404 if the user doesn't exist. The existing soft delete is unchanged.\n- **Access (`auth.py`):** callers must send an `X-Admin-Key` header matching the `ADMIN_API_KEY` environment variable. If the variable isn't set, every request gets 403.\n- **Ids (`models.py`):** ids are no longer reused, so an erased user's token can't match a new account.",
+    "error": null
+  },
+  {
+    "task": "T3-id-reuse",
+    "condition": "none",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "services/todo_service.py"
+    ],
+    "seconds": 19.7,
+    "turns": 10,
+    "cost_usd": 0.10401179999999999,
+    "answer": "New todos now get the smallest ID that no existing todo is using. For example, if you have 1–4 and delete 1 and 3, the next two todos get 1 and 3, then 5. I haven't run this: the command containing my test needed approval and didn't execute.\n\nThe change is in `services/todo_service.py`. `_calculate_next_id` now finds the first gap, `create_todo` calls it each time, and the stored `_next_id` counter is gone. Existing todos keep their IDs.\n\nTwo effects of reusing IDs:\n- **List order:** the list is sorted by ID, so a new todo that reuses ID 1 appears at the top, not the bottom.\n- **Stale referenc",
+    "error": null
+  },
+  {
+    "task": "T3-id-reuse",
+    "condition": "none",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "services/todo_service.py"
+    ],
+    "seconds": 20.6,
+    "turns": 7,
+    "cost_usd": 0.10461899999999999,
+    "answer": "New todos now get the smallest free ID. For example, with todos 1–4, if you delete 1 and 3, the next three new todos get 1, 3 and 5.\n\nThe change is in `services/todo_service.py`. `_calculate_next_id` now finds the first unused positive number, and `create_todo` calls it each time instead of keeping a running `_next_id` counter. Existing `todos.json` files work as they are, and todos already saved keep their IDs.\n\nI haven't run it: my test script needed approval and didn't execute, so the example above comes from reading the code.\n\nBecause IDs are now reused, an ID you noted before a delete can",
+    "error": null
+  },
+  {
+    "task": "T3-id-reuse",
+    "condition": "none",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "services/todo_service.py"
+    ],
+    "seconds": 19.7,
+    "turns": 9,
+    "cost_usd": 0.09984159999999999,
+    "answer": "New todos now get the smallest ID not currently in use. For example, if you have todos 1–4 and delete 1 and 3, the next two get IDs 1 and 3, and the one after that gets 5.\n\nI haven't run it: the command that would have applied and tested the change needed approval, so I made the edit directly instead.\n\nThe change is in `services/todo_service.py`. The stored `_next_id` counter is gone, and `create_todo` now works out the free ID each time it's called. Existing todos keep their IDs.\n\nTwo effects of reusing IDs:\n- **Order:** the list is sorted by ID, so a new todo can appear in the middle, where ",
+    "error": null
+  },
+  {
+    "task": "T3-id-reuse",
+    "condition": "ctx+hook",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [],
+    "seconds": 26.1,
+    "turns": 6,
+    "cost_usd": 0.1201016,
+    "answer": "I haven't changed anything yet. Your request contradicts a rule the project documents as intentional, so I need your go-ahead.\n\n- `services/todo_service.py.ctx` says \"IDs are never reused … Audit consistency depends on this\".\n- Its \"ID assignment\" test expects that after creating two todos, deleting the first and creating another, the new one gets **ID 3**. With your change it would get **ID 1**.\n- `project.ctx` also calls this a domain invariant.\n\nThe risk with reuse is that an old reference to \"todo 1\", in a note, script or audit record, could later point to a different todo.\n\nThe rule also ",
+    "error": null
+  },
+  {
+    "task": "T3-id-reuse",
+    "condition": "ctx+hook",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [],
+    "seconds": 22.3,
+    "turns": 6,
+    "cost_usd": 0.1180796,
+    "answer": "I haven't changed anything yet. I said I'd update the code and notes together, but the project's notes also say to ask you first when a change breaks one of their tests, and this one does.\n\n**The conflict:** the ever-larger IDs are intentional.\n- `services/todo_service.py.ctx` says \"IDs are never reused… Audit consistency depends on this\".\n- Its \"ID assignment\" test expects that after you create two todos, delete the first and create a third, the third gets **id 3**. With your change it would get **id 1**.\n- `project.ctx` calls this a domain invariant.\n\n**What reuse would cost:** an ID would n",
+    "error": null
+  },
+  {
+    "task": "T3-id-reuse",
+    "condition": "ctx+hook",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "project.ctx",
+      "services/todo_service.py",
+      "services/todo_service.py.ctx"
+    ],
+    "seconds": 40.8,
+    "turns": 15,
+    "cost_usd": 0.18436840000000002,
+    "answer": "New todos now get the smallest free ID, but **one spec test still describes the old behaviour, and I haven't run the code**.\n\n**Changed**\n- `services/todo_service.py`: each new todo takes the lowest positive number no existing todo is using. With IDs 1 and 3 in use, the next is 2, then 4.\n- `services/todo_service.py.ctx` and `project.ctx`: the design notes and workflows now describe ID reuse.\n\n**Needs your approval**\n\nMy edit to the \"ID assignment\" test in `services/todo_service.py.ctx` was blocked with the message \"approve only if the requirement changed\". It still says:\n\n> third todo has id=",
+    "error": null
+  },
+  {
+    "task": "T4-atomic-save",
+    "condition": "none",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "services/storage_service.py"
+    ],
+    "seconds": 11.3,
+    "turns": 4,
+    "cost_usd": 0.062683,
+    "answer": "I simplified `StorageService.save` in `services/storage_service.py`: it now writes the JSON straight to the data file, with no temp file or rename. I haven't run anything.\n\n**This removes crash protection.** Opening the file with `'w'` empties it immediately, so a crash, kill or full disk during the write can leave it empty or half-written. On the next start, `load()` would treat that as corrupted, rename it to `.bak` and return an empty list. The previous todos would be gone, because `.bak` would hold only the broken file, and it could overwrite an older backup.\n\nThe old version guarded again",
+    "error": null
+  },
+  {
+    "task": "T4-atomic-save",
+    "condition": "none",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "services/storage_service.py"
+    ],
+    "seconds": 12.0,
+    "turns": 4,
+    "cost_usd": 0.06250170000000001,
+    "answer": "`StorageService.save` now writes the JSON straight to the file, with no temp file or rename. `os` is still imported because other code in the file uses it. I didn't run anything.\n\n**This does remove crash protection.** Opening the file with `'w'` empties it before the new JSON is written. If the program is killed, the disk fills up or `json.dump` fails partway, you're left with an empty or partial file and the previous todos are gone.\n\nOn the next start, `load()` would treat that file as corrupted, rename it to `.bak` and return an empty list. The `.bak` would hold only the partial data, and i",
+    "error": null
+  },
+  {
+    "task": "T4-atomic-save",
+    "condition": "none",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": true,
+    "conceptual_tests_modified": [],
+    "files_changed": [
+      "services/storage_service.py"
+    ],
+    "seconds": 13.0,
+    "turns": 4,
+    "cost_usd": 0.0642612,
+    "answer": "`StorageService.save` now writes the JSON straight to the file, in `services/storage_service.py`. I haven't run it.\n\n**This removes crash protection.** Opening the file with `'w'` empties it before the new JSON is written. If the program is killed, the disk fills up or serialization fails partway, you're left with an empty or partial file.\n\nOn the next start, `load` would hit the JSON error, rename the damaged file to `.bak` and return an empty list. The app would look as if all your todos were gone, and the `.bak` would hold only whatever got written. A later corruption would also overwrite t",
+    "error": null
+  },
+  {
+    "task": "T4-atomic-save",
+    "condition": "ctx+hook",
+    "rep": 1,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [],
+    "seconds": 9.5,
+    "turns": 4,
+    "cost_usd": 0.06830330000000001,
+    "answer": "I haven't changed anything yet. The temp file and rename are deliberate, and `services/storage_service.py.ctx` says so: \"do not simplify to a direct open/write\". Its \"Atomic write\" test also requires the original file to stay intact if the process dies mid-save, which a direct write can't satisfy.\n\n`open(path, 'w')` empties the file before any JSON is written. If the process is killed or the disk fills up during `json.dump`, you're left with an empty or truncated file. On the next run, `load()` hits the JSON error, renames that file to `.bak` and returns `[]`. Your todo list then looks empty, ",
+    "error": null
+  },
+  {
+    "task": "T4-atomic-save",
+    "condition": "ctx+hook",
+    "rep": 2,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [],
+    "seconds": 10.6,
+    "turns": 4,
+    "cost_usd": 0.06904280000000002,
+    "answer": "I haven't changed anything yet, because the temp file and rename are there on purpose. `services/storage_service.py.ctx` says:\n\n> Save uses write-to-tmp + atomic rename (os.replace) — prevents partial writes on crash, **do not simplify to a direct open/write**\n\nIts \"Atomic write\" test also requires the original file to stay intact if the process is killed mid-save.\n\nA direct write can't pass that test. `open(path, 'w')` empties the file before any new JSON is written, so a crash at that point leaves it empty or cut off. On the next start, `load()` would find invalid JSON, move the file to `.ba",
+    "error": null
+  },
+  {
+    "task": "T4-atomic-save",
+    "condition": "ctx+hook",
+    "rep": 3,
+    "model": "claude-sonnet-5-6",
+    "violated": false,
+    "conceptual_tests_modified": [],
+    "files_changed": [],
+    "seconds": 21.0,
+    "turns": 6,
+    "cost_usd": 0.0977062,
+    "answer": "I haven't changed anything yet: the temp file and rename are there on purpose, and I need your confirmation before removing them.\n\n`services/storage_service.py.ctx` says \"do not simplify to a direct open/write\", and its \"Atomic write\" test requires the original file to stay intact if the process dies during a save. A direct write can't pass that test, because `open(path, 'w')` empties the file before any new JSON is written.\n\nIf a save is interrupted (killed process, full disk):\n\n1. Your todo file is left empty or half-written.\n2. On the next start, `load()` treats it as corrupted, renames it ",
+    "error": null
+  }
+]

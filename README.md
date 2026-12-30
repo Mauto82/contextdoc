@@ -76,11 +76,23 @@ The original 2025 ConceptDoc paper is still available as a snapshot of the start
 
 ## Does it work?
 
-Measured on the repository's examples ([`bench/`](./bench/)): asked for changes that break a documented
-decision, Claude Haiku broke it in **9 of 12** runs without ContextDoc, **0 of 12** with `.ctx` files and a
-`CLAUDE.md` telling it to read them, and **2 of 12** with `.ctx` files and the Claude Code hook. With `.ctx`
-files alone and no instruction it didn't read them (9 of 12). One model, three runs per case: a direction,
-not a rate.
+Measured on the repository's examples ([`bench/`](./bench/)): eight requests that break a documented decision,
+three runs each. The numbers are the runs that broke it, out of 24:
+
+| Model | no rules | `.ctx` + a `CLAUDE.md` telling the agent to read them |
+|---|---|---|
+| Claude Sonnet 5.6 | 21 | 0 |
+| Claude Opus 5.6 | 21 | 0 |
+| GLM-5.4 | 21 | 0 |
+| Gemma 4 31B | 22–23 | 10–12 |
+
+- With the Claude Code hook instead of the `CLAUDE.md`: 1 of 24 on GLM, 11 of 24 on Gemma, 0 of 9 on Sonnet and Opus (three requests).
+- Requests with no conflict were all completed: the rules don't make the agent stop when it shouldn't.
+- `.ctx` files alone, with no instruction and no hook, aren't read: Claude Haiku broke 10 of 12, against 11 of 12 without them.
+- The same rules in a single `CLAUDE.md` did just as well on these small examples. What counts is that the rules are written
+  and the agent is told to stop on a conflict.
+
+Three runs per case: a direction, not a rate.
 
 ## Install the tools
 
