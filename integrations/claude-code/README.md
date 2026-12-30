@@ -10,6 +10,10 @@ and protects `conceptualTests`. Python 3, standard library only.
 | edits or rewrites a `.ctx` in a way that changes its `conceptualTests` | asks **you** to approve: they are the specification, and an agent must never change them to fit its code |
 | touches anything else | stays silent |
 
+With the context, the hook tells Claude that tensions are hard constraints: when your request conflicts with one, Claude
+should stop and discuss it with you before touching the code. It also tells Claude not to edit `.ctx` files without your
+approval, so when a change makes a `.ctx` outdated, updating it is up to you (or ask Claude to do it).
+
 It never blocks on errors: if something goes wrong it exits without output and Claude Code carries on.
 
 ## Install

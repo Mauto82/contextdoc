@@ -118,14 +118,18 @@ def context_for_source(path: str, project_dir: str, session_id: str) -> None:
     version = hashlib.sha256("".join(read(p) for p in files).encode()).hexdigest()[:12]
     if already_given(session_id, f"{ctx_path}:{version}"):
         output(additionalContext=(
-            f"ContextDoc: {rel} has a .ctx (given earlier in this session): respect its tensions; "
-            "its conceptualTests are the spec, never modify them to fit the code."
+            f"ContextDoc: {rel} has a .ctx (given earlier in this session): its tensions are hard constraints; "
+            "if you think one should change, discuss it before touching the code. "
+            "Do not edit any .ctx file without explicit human approval."
         ))
         return
     parts = [
-        f"ContextDoc context for {rel}. Respect the tensions (decisions that look wrong but are intentional); "
-        "the conceptualTests are the specification: adapt the code to them, never the other way round, "
-        "and ask the user if they cannot be satisfied. Update the .ctx if you change behavior it describes.",
+        f"ContextDoc context for {rel}. Tensions are hard constraints: if a tension says \"don't do X\", don't do X — "
+        "even if it looks like an improvement. Tensions exist because someone already considered and rejected that path. "
+        "If you think a tension should change, discuss it before touching the code. "
+        "Do not edit any .ctx file — especially conceptualTests — without explicit human approval. "
+        "If your code doesn't satisfy a conceptual test, fix the code, not the test. "
+        "If a test seems wrong or impossible to satisfy, ask before changing it.",
     ]
     for p in files:
         parts.append(f"\n--- {os.path.relpath(p, project_dir)} ---\n{read(p).strip()}")
