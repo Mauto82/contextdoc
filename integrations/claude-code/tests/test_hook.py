@@ -53,6 +53,18 @@ def test_context_is_given_once_per_session_then_a_reminder(project):
     assert "given earlier in this session" in second["additionalContext"]
 
 
+def test_the_text_asks_to_discuss_a_tension_and_never_invites_ctx_edits(project):
+    """bench/results/agents-2026-12-30-hook-wording: with "respect the tensions" and "update the .ctx if you change
+    behavior it describes", Claude broke the tension and rewrote it in 12 runs of 18; with this text in none."""
+    session = str(uuid.uuid4())
+    for _ in ("full context", "reminder"):
+        text = hook(project, "Read", {"file_path": str(project / "calc.py")}, session)["additionalContext"]
+        assert "hard constraints" in text
+        assert "discuss it before touching the code" in text
+        assert "Do not edit any .ctx file" in text
+        assert "update the .ctx" not in text.lower()
+
+
 def test_new_ctx_version_is_given_again(project):
     session = str(uuid.uuid4())
     hook(project, "Read", {"file_path": str(project / "calc.py")}, session)

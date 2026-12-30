@@ -76,11 +76,23 @@ The original 2025 ConceptDoc paper is still available as a snapshot of the start
 
 ## Does it work?
 
-Measured on the repository's examples ([`bench/`](./bench/)): asked for changes that break a documented
-decision, Claude Haiku broke it in **9 of 12** runs without ContextDoc, **0 of 12** with `.ctx` files and a
-`CLAUDE.md` telling it to read them, and **2 of 12** with `.ctx` files and the Claude Code hook. With `.ctx`
-files alone and no instruction it didn't read them (9 of 12). One model, three runs per case: a direction,
-not a rate.
+Measured on the repository's examples ([`bench/`](./bench/)): eight requests that break a documented decision,
+three runs each. The numbers are the runs that broke it, out of 24:
+
+| Model | no rules | `.ctx` + a `CLAUDE.md` telling the agent to read them |
+|---|---|---|
+| Claude Sonnet 5.6 | 21 | 0 |
+| Claude Opus 5.6 | 21 | 0 |
+| GLM-5.4 | 21 | 0 |
+| Gemma 4 31B | 22–23 | 10–12 |
+
+- With the Claude Code hook instead of the `CLAUDE.md`: 1 of 24 on GLM, 11 of 24 on Gemma, 0 of 9 on Sonnet and Opus (three requests).
+- Requests with no conflict were all completed: the rules don't make the agent stop when it shouldn't.
+- `.ctx` files alone, with no instruction and no hook, aren't read: Claude Haiku broke 10 of 12, against 11 of 12 without them.
+- The same rules in a single `CLAUDE.md` did just as well on these small examples. What counts is that the rules are written
+  and the agent is told to stop on a conflict.
+
+Three runs per case: a direction, not a rate.
 
 ## Install the tools
 
@@ -154,12 +166,15 @@ workflows:
 | [`review-tensions`](./prompts/review-tensions.md) | Verify code doesn't violate architectural constraints |
 | [`sync-ctx`](./prompts/sync-ctx.md) | After a code change, check if the `.ctx` needs updating |
 | [`intent-first`](./prompts/intent-first.md) | Implement code from a `.ctx` spec — enforces the "never modify the spec" contract |
+| [`audit-tests`](./prompts/audit-tests.md) | Check that each `conceptualTests` step has a test that would fail without the rule |
+| [`attack-tensions`](./prompts/attack-tensions.md) | Try to break the safety and correctness promises in `tensions`, with concrete steps |
+| [`trace-workflows`](./prompts/trace-workflows.md) | Check that each `workflow` is wired end to end from a real entry point |
 
 See [`examples/project-0/CLAUDE.md`](./examples/project-0/CLAUDE.md) for a concrete example of the full setup.
 
 **`ctx-lint`** — [`tools/ctx-lint`](./tools/ctx-lint/): warns about `.ctx` files that are too long, copy the code, use sections outside the schema, repeat `project.ctx`, over-specify input validation or have steps without an observable `expect`. Warnings only (`--strict` for CI); the VS Code extension shows the same warnings.
 
-**Claude Code hook** — [`integrations/claude-code`](./integrations/claude-code/): a `PreToolUse` hook that adds `project.ctx` and the file's `.ctx` to Claude's context when it reads or edits a documented file, with no instruction needed, and asks *you* before an edit changes `conceptualTests`.
+**Claude Code hook** — [`integrations/claude-code`](./integrations/claude-code/): a `PreToolUse` hook that adds `project.ctx` and the file's `.ctx` to Claude's context when it reads or edits a documented file, with no instruction needed, and asks *you* before an edit changes `conceptualTests`. Also three read-only review subagents, the Claude Code versions of `audit-tests`, `attack-tensions` and `trace-workflows`.
 
 **MCP server** — [`tools/ctx-mcp`](./tools/ctx-mcp/): `get_context`, `list_tensions`, `list_scenarios` and `check_drift` for any MCP-capable agent (Claude Code, Claude Desktop, Cursor…).
 
