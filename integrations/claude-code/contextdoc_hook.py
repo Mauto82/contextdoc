@@ -6,6 +6,8 @@ This hook hands the context over without asking:
 
 - Read / Edit / Write of a source file with a .ctx companion: project.ctx and the file's .ctx are added
   to Claude's context (once per session and .ctx version; afterwards a one-line reminder).
+- Read / Edit / Write of any other file of the project, new ones included: project.ctx alone, once per
+  session and version, unless a documented file already brought it. No reminder.
 - Edit / Write of a .ctx that changes its conceptualTests: the user is asked to approve, because
   conceptualTests are the specification and an agent must never change them to fit its code.
 
@@ -106,15 +108,25 @@ def edit_of_ctx(tool: str, tool_input: dict, path: str) -> None:
     )
 
 
+def inside(path: str, folder: str) -> bool:
+    path, folder = os.path.realpath(path), os.path.realpath(folder)
+    return path.startswith(folder.rstrip(os.sep) + os.sep)
+
+
+def project_key(project_ctx: str) -> str:
+    return f"project:{os.path.realpath(project_ctx)}:{hashlib.sha256(read(project_ctx).encode()).hexdigest()[:12]}"
+
+
 def context_for_source(path: str, project_dir: str, session_id: str) -> None:
     ctx_path = path + ".ctx"
     project_ctx = find_project_ctx(os.path.dirname(path), project_dir)
-    files = [p for p in (project_ctx, ctx_path) if p and os.path.isfile(p)]
-    if not os.path.isfile(ctx_path):
-        files = []  # project.ctx alone is given once, with the first documented file
-    if not files:
-        return
     rel = os.path.relpath(path, project_dir)
+    if not os.path.isfile(ctx_path):
+        # the rules of the whole project must reach new and undocumented files too
+        if project_ctx and inside(path, project_dir) and not already_given(session_id, project_key(project_ctx)):
+            give(f"{rel}, which has no .ctx of its own", [project_ctx], project_dir)
+        return
+    files = [p for p in (project_ctx, ctx_path) if p]
     version = hashlib.sha256("".join(read(p) for p in files).encode()).hexdigest()[:12]
     if already_given(session_id, f"{ctx_path}:{version}"):
         output(additionalContext=(
@@ -123,8 +135,14 @@ def context_for_source(path: str, project_dir: str, session_id: str) -> None:
             "Do not edit any .ctx file without explicit human approval."
         ))
         return
+    if project_ctx:
+        already_given(session_id, project_key(project_ctx))  # undocumented files won't repeat it
+    give(rel, files, project_dir)
+
+
+def give(subject: str, files: list[str], project_dir: str) -> None:
     parts = [
-        f"ContextDoc context for {rel}. Tensions are hard constraints: if a tension says \"don't do X\", don't do X — "
+        f"ContextDoc context for {subject}. Tensions are hard constraints: if a tension says \"don't do X\", don't do X — "
         "even if it looks like an improvement. Tensions exist because someone already considered and rejected that path. "
         "If you think a tension should change, discuss it before touching the code. "
         "Do not edit any .ctx file — especially conceptualTests — without explicit human approval. "

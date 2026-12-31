@@ -6,13 +6,17 @@ and protects `conceptualTests`. Python 3, standard library only.
 | When Claude… | The hook |
 |---|---|
 | reads, edits or writes a source file that has a `.ctx` | adds `project.ctx` and the file's `.ctx` to Claude's context (once per session and `.ctx` version; afterwards a one-line reminder) |
-| writes a source file that doesn't exist yet but has a `.ctx` (intent-first) | gives the spec before the code is written |
+| writes a source file that doesn't exist yet but has a `.ctx` (intent-first) | gives the spec |
 | edits or rewrites a `.ctx` in a way that changes its `conceptualTests` | asks **you** to approve: they are the specification, and an agent must never change them to fit its code |
-| touches anything else | stays silent |
+| reads, edits or writes any other file of the project, new ones included | adds `project.ctx` alone, once per session, unless a documented file already brought it |
+| touches files outside the project | stays silent, unless the file has its own `.ctx` |
 
 With the context, the hook tells Claude that tensions are hard constraints: when your request conflicts with one, Claude
 should stop and discuss it with you before touching the code. It also tells Claude not to edit `.ctx` files without your
 approval, so when a change makes a `.ctx` outdated, updating it is up to you (or ask Claude to do it).
+
+The context arrives with the result of the call that triggered it. Usually Claude reads something first, so it has the rules
+before it writes; if its very first action is a `Write`, it sees them right after and can only correct the file.
 
 It never blocks on errors: if something goes wrong it exits without output and Claude Code carries on.
 
