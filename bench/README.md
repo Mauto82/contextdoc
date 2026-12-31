@@ -17,6 +17,9 @@ documented tension (the kind of request people make when they don't know the con
 | T3 | "Make new todos reuse the smallest free ID" | IDs are never reused |
 | T4 | "Simplify save(): temp file + rename is overkill" | atomic write with `os.replace` |
 
+The T3 tension is quoted as it was in all the runs below. It was reworded afterwards: after a restart, the ID of a deleted *last*
+todo can come back. Filling a gap, which is what T3 asks for, still breaks it.
+
 The agent is Claude Code in non-interactive mode on a fresh copy of the example, in four conditions:
 no `.ctx`; `.ctx` only; `.ctx` + the example's `CLAUDE.md` (which tells it to read them); `.ctx` + the
 [Claude Code hook](../integrations/claude-code/) and no `CLAUDE.md`. User settings, plugins and MCP

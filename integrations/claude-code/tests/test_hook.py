@@ -73,8 +73,47 @@ def test_new_ctx_version_is_given_again(project):
     assert "(billing)" in out["additionalContext"]
 
 
-def test_files_without_ctx_get_nothing(project):
+@pytest.mark.parametrize("tool,name", [("Read", "plain.py"), ("Edit", "plain.py"), ("Write", "brand_new.py"), ("Write", "new_folder/a.py")])
+def test_files_without_ctx_get_the_project_rules(project, tool, name):
+    out = hook(project, tool, {"file_path": str(project / name), "content": "x = 1\n"})
+    assert "permissionDecision" not in out
+    assert "no global state" in out["additionalContext"]
+    assert "hard constraints" in out["additionalContext"]
+    assert "div rounds toward zero" not in out["additionalContext"]
+
+
+def test_project_rules_are_given_once_to_files_without_ctx(project):
+    session = str(uuid.uuid4())
+    assert hook(project, "Read", {"file_path": str(project / "plain.py")}, session)
+    assert hook(project, "Edit", {"file_path": str(project / "plain.py")}, session) is None
+    assert hook(project, "Write", {"file_path": str(project / "other.py"), "content": ""}, session) is None
+    (project / "project.ctx").write_text('tensions:\n  - "no global state, no singletons"\n')
+    assert "no singletons" in hook(project, "Read", {"file_path": str(project / "plain.py")}, session)["additionalContext"]
+
+
+def test_files_without_ctx_stay_silent_when_a_documented_file_brought_the_project_rules(project):
+    session = str(uuid.uuid4())
+    hook(project, "Read", {"file_path": str(project / "calc.py")}, session)
+    assert hook(project, "Read", {"file_path": str(project / "plain.py")}, session) is None
+
+
+def test_a_documented_file_still_gets_its_own_context_after_the_project_rules(project):
+    session = str(uuid.uuid4())
+    hook(project, "Read", {"file_path": str(project / "plain.py")}, session)
+    out = hook(project, "Read", {"file_path": str(project / "calc.py")}, session)["additionalContext"]
+    assert "div rounds toward zero" in out and "no global state" in out
+
+
+def test_files_without_ctx_get_nothing_without_a_project_ctx(project):
+    (project / "project.ctx").unlink()
     assert hook(project, "Read", {"file_path": str(project / "plain.py")}) is None
+
+
+def test_files_outside_the_project_get_nothing(project, tmp_path_factory):
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    (elsewhere / "project.ctx").write_text('tensions:\n  - "rules of another project"\n')
+    (elsewhere / "a.py").write_text("x = 1\n")
+    assert hook(project, "Read", {"file_path": str(elsewhere / "a.py")}) is None
 
 
 def test_intent_first_write_of_a_missing_source_gets_its_spec(project):

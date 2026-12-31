@@ -1,7 +1,7 @@
 purpose: "Business logic layer for todo management"
 
 tensions:
-  - "IDs are never reused — _next_id only goes up, even after deletions. Audit consistency depends on this"
+  - "IDs of deleted todos are never filled in while the app runs — _next_id only goes up. After a restart it resumes from max(existing ids) + 1, so the ID of a deleted last todo can come back"
   - "_next_id is derived from max(existing ids) at load time, not stored — avoids state drift but means a fresh load always recalculates"
   - "reactivate_todo() is implemented but not exposed in the CLI — kept for future use, do not remove"
   - "Storage is saved after every mutation — no explicit flush/commit needed, and no batching"
@@ -16,7 +16,7 @@ conceptualTests:
   - name: "ID assignment"
     steps:
       - action: "create two todos, delete the first, create a third"
-        expect: "third todo has id=3, not id=1 — IDs are never reused"
+        expect: "third todo has id=3, not id=1 — the ID of a deleted todo is not filled in"
 
   - name: "Validation"
     steps:
